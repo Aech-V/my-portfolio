@@ -1,65 +1,111 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useOSStore } from '@/store/useOSStore';
+import LockScreen from '@/components/os/LockScreen';
+import Taskbar from '@/components/os/Taskbar';
+import Window from '@/components/os/Window';
+import Notepad from '@/components/apps/Notepad';
+import StartMenu from '@/components/os/StartMenu';
+import ContextMenu from '@/components/os/ContextMenu';
+import FileExplorer from '@/components/apps/FileExplorer';
+import ActionCenter from '@/components/os/ActionCenter';
 
 export default function Home() {
+  const [isMounted, setIsMounted] = useState(false);
+  const { isLocked, setMobileMode, openApp, windows, toggleContextMenu, currentWallpaper, systemBrightness, setHardwareStatus } = useOSStore();
+
+  useEffect(() => {
+    setIsMounted(true);
+
+    const checkViewport = () => {
+      setMobileMode(window.innerWidth < 768);
+    };
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+
+    setHardwareStatus({ isOnline: navigator.onLine });
+    const handleOnline = () => setHardwareStatus({ isOnline: true });
+    const handleOffline = () => setHardwareStatus({ isOnline: false });
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    if ('getBattery' in navigator) {
+      (navigator as any).getBattery().then((battery: any) => {
+        setHardwareStatus({
+          batteryLevel: Math.round(battery.level * 100),
+          isCharging: battery.charging
+        });
+        battery.addEventListener('levelchange', () => setHardwareStatus({ batteryLevel: Math.round(battery.level * 100) }));
+        battery.addEventListener('chargingchange', () => setHardwareStatus({ isCharging: battery.charging }));
+      });
+    }
+
+    return () => {
+      window.removeEventListener('resize', checkViewport);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [setMobileMode, setHardwareStatus]);
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (e.clientY > window.innerHeight - 48) return;
+    const menuWidth = 224;
+    const menuHeight = 140;
+    const x = e.clientX + menuWidth > window.innerWidth ? window.innerWidth - menuWidth - 10 : e.clientX;
+    const y = e.clientY + menuHeight > window.innerHeight - 48 ? window.innerHeight - 48 - menuHeight - 10 : e.clientY;
+    toggleContextMenu(true, { x, y });
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <main
+      onContextMenu={handleContextMenu}
+      style={{
+        backgroundImage: `url(${currentWallpaper})`,
+        filter: `brightness(${systemBrightness}%)`
+      }}
+      className="relative h-screen w-screen overflow-hidden bg-cover bg-center bg-no-repeat transition-all duration-700 ease-in-out"
+    >
+      <LockScreen />
+
+      {!isLocked && (
+        <div className="absolute inset-0 w-full h-full flex flex-col justify-between pb-12">
+
+          <div className="relative flex-1 w-full h-full overflow-hidden p-4 flex gap-4 items-start content-start flex-wrap">
+
+            <button
+              onClick={() => openApp('notepad')}
+              className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <div className="w-10 h-10 bg-blue-500 rounded flex items-center justify-center text-lg shadow group-hover:scale-105 transition-transform">
+                📝
+              </div>
+              <span className="truncate w-full drop-shadow text-white/90">Biography</span>
+            </button>
+
+            <button
+              onClick={() => openApp('explorer')}
+              className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <div className="w-10 h-10 bg-yellow-500 rounded flex items-center justify-center text-lg shadow group-hover:scale-105 transition-transform">
+                📂
+              </div>
+              <span className="truncate w-full drop-shadow text-white/90">Projects</span>
+            </button>
+
+            <Window id="notepad"><Notepad /></Window>
+            <Window id="explorer"><FileExplorer /></Window>
+
+            <StartMenu />
+            <ContextMenu />
+            <ActionCenter />
+
+          </div>
+
+          <Taskbar />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+    </main>
   );
 }
