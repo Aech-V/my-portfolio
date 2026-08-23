@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { motion, Variants, useDragControls } from 'framer-motion';
+import { motion, useDragControls } from 'framer-motion';
 import { useOSStore, AppID } from '@/store/useOSStore';
 import { Minus, Square, X } from 'lucide-react';
 
@@ -26,39 +26,32 @@ export default function Window({ id, children }: WindowProps) {
     } = useOSStore();
 
     const appState = windows[id];
-
-    if (!appState.isOpen || appState.isMinimized) return null;
+    if (!appState) return null;
+    if (!appState.isOpen) return null;
 
     const isFocused = activeAppOrder[activeAppOrder.length - 1] === id;
 
-    const windowVariants: Variants = {
-        hidden: { scale: 0.92, opacity: 0 },
-        visible: {
-            scale: 1,
-            opacity: 1,
-            transition: { duration: 0.22, ease: [0.25, 1, 0.5, 1] }
-        },
-        exit: {
-            scale: 0.94,
-            opacity: 0,
-            transition: { duration: 0.15 }
-        }
-    };
-
     return (
         <motion.div
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            variants={windowVariants}
-            onMouseDown={() => focusApp(id)}
-            onTouchStart={() => focusApp(id)}
-            style={{
-                zIndex: appState.zIndex,
+            initial={{ scale: 0.92, opacity: 0 }}
+            animate={{
                 x: appState.isMaximized || isMobile ? 0 : appState.position.x,
                 y: appState.isMaximized || isMobile ? 0 : appState.position.y,
-                width: appState.isMaximized || isMobile ? '100%' : `${appState.size.width}px`,
-                height: appState.isMaximized || isMobile ? 'calc(100vh - 48px)' : `${appState.size.height}px`,
+                width: appState.isMaximized || isMobile ? '100%' : appState.size.width,
+                height: appState.isMaximized || isMobile ? 'calc(100vh - 48px)' : appState.size.height,
+                scale: 1,
+                opacity: 1,
+            }}
+            exit={{ scale: 0.94, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
+            onMouseDown={() => focusApp(id)}
+            style={{
+                display: appState.isMinimized ? 'none' : 'flex',
+                position: 'absolute',
+                top: appState.isMaximized || isMobile ? 0 : undefined,
+                left: appState.isMaximized || isMobile ? 0 : undefined,
+                zIndex: appState.zIndex,
+                touchAction: isMobile ? 'manipulation' : 'auto',
             }}
             drag={!appState.isMaximized && !isMobile}
             dragMomentum={false}
@@ -71,8 +64,7 @@ export default function Window({ id, children }: WindowProps) {
                     y: appState.position.y + info.offset.y
                 });
             }}
-            className={`absolute flex flex-col overflow-hidden transition-shadow duration-200 border select-none ${isMobile || appState.isMaximized ? 'rounded-none' : 'rounded-lg'
-                } ${isFocused
+            className={`absolute flex flex-col overflow-hidden transition-shadow duration-200 select-none ${appState.isMaximized || isMobile ? 'rounded-none border-none bg-[#1e1e1e] shadow-2xl' : 'rounded-lg border border-white/10'} ${isFocused
                     ? 'win11-glass-dark shadow-2xl border-white/15'
                     : 'bg-[#1c1c1cc2] backdrop-blur-2xl shadow-lg border-white/5'
                 }`}
@@ -83,7 +75,7 @@ export default function Window({ id, children }: WindowProps) {
                         dragControls.start(e);
                     }
                 }}
-                style={{ touchAction: "none" }}
+                style={{ touchAction: isMobile ? 'manipulation' : 'none' }}
                 className={`flex items-center justify-between h-9 pl-3.5 pr-1 select-none w-full ${appState.isMaximized || isMobile ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                     } ${isFocused ? 'bg-white/5' : 'bg-transparent'}`}
             >
@@ -116,7 +108,10 @@ export default function Window({ id, children }: WindowProps) {
                 </div>
             </div>
 
-            <div className="flex-1 overflow-auto w-full h-full text-sm text-white/90">
+            <div
+                className="flex-1 w-full h-full text-sm text-white/90"
+                style={{ overflow: 'hidden', touchAction: 'auto', WebkitOverflowScrolling: 'touch' }}
+            >
                 {children}
             </div>
         </motion.div>

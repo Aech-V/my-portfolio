@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useOSStore, AppID } from '@/store/useOSStore';
 import { motion } from 'framer-motion';
-import { Folder, FileText, Terminal as TermIcon, Settings as SettingsIcon, Wifi, WifiOff, Volume2, Battery, BatteryCharging } from 'lucide-react';
+import { Folder, Notebook, Terminal as TermIcon, Settings as SettingsIcon, Wifi, WifiOff, Volume2, Battery, BatteryCharging, Globe } from 'lucide-react';
+import { FaGithub } from 'react-icons/fa';
 
 export default function Taskbar() {
     const {
@@ -30,7 +31,9 @@ export default function Taskbar() {
 
     const appIcons: Record<Exclude<AppID, 'startMenu' | 'actionCenter'>, { icon: React.ReactNode; color: string }> = {
         explorer: { icon: <Folder className="h-5 w-5" />, color: 'text-yellow-500' },
-        notepad: { icon: <FileText className="h-5 w-5" />, color: 'text-blue-400' },
+        browser: { icon: <Globe className="h-5 w-5" />, color: 'text-blue-500' },
+        githubViewer: { icon: <FaGithub className="h-5 w-5" />, color: 'text-white' },
+        notepad: { icon: <Notebook className="h-5 w-5" />, color: 'text-sky-400' },
         terminal: { icon: <TermIcon className="h-5 w-5" />, color: 'text-green-400' },
         settings: { icon: <SettingsIcon className="h-5 w-5" />, color: 'text-gray-400' },
     };
@@ -47,7 +50,7 @@ export default function Taskbar() {
     };
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 z-50 h-12 w-full win11-glass-dark flex items-center justify-between px-3 select-none">
+        <div className="fixed bottom-0 left-0 right-0 z-9998 h-12 w-full win11-glass-dark flex items-center justify-between px-3 select-none">
 
             <div className="w-32 hidden md:block" />
 
@@ -63,9 +66,9 @@ export default function Taskbar() {
                     </svg>
                 </button>
 
-                {/* Dynamic App Indicators Array */}
                 {(Object.keys(appIcons) as Array<keyof typeof appIcons>).map((id) => {
                     const app = windows[id];
+                    if (!app) return null;
                     const isActive = app.isOpen;
                     const isFocused = activeAppOrder[activeAppOrder.length - 1] === id && !app.isMinimized;
 
@@ -95,7 +98,6 @@ export default function Taskbar() {
                 })}
             </div>
 
-            {/* System Tray Container */}
             <div className="flex items-center gap-1 h-full min-w-32 justify-end text-xs font-normal">
                 <button
                     onClick={toggleActionCenter}
@@ -108,7 +110,6 @@ export default function Taskbar() {
                     </div>
                 </button>
 
-                {/* Time Widget */}
                 {time && (
                     <div className="flex flex-col items-center justify-center h-9 px-2 rounded cursor-default text-right text-white/95 hover:bg-white/10 transition-colors">
                         <span>{time.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>

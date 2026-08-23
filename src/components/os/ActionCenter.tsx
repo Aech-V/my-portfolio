@@ -44,7 +44,7 @@ export default function ActionCenter() {
                     animate={{ y: 0, opacity: 1, scale: 1 }}
                     exit={{ y: 50, opacity: 0, scale: 0.97 }}
                     transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-                    className="fixed bottom-14 right-2 sm:right-4 z-50 w-90 rounded-xl win11-glass-dark border border-white/10 shadow-2xl p-5 flex flex-col gap-6 select-none"
+                    className="fixed bottom-14 right-2 sm:right-4 z-9999 w-90 rounded-xl win11-glass-dark border border-white/10 shadow-2xl p-5 flex flex-col gap-6 select-none"
                 >
                     <div className="grid grid-cols-3 gap-3">
 

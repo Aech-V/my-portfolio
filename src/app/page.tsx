@@ -2,18 +2,23 @@
 
 import { useEffect, useState } from 'react';
 import { useOSStore } from '@/store/useOSStore';
+import MobileEnvironment from '@/components/os/MobileEnvironment';
 import LockScreen from '@/components/os/LockScreen';
 import Taskbar from '@/components/os/Taskbar';
 import Window from '@/components/os/Window';
 import Notepad from '@/components/apps/Notepad';
+import Browser from '@/components/apps/Browser';
 import StartMenu from '@/components/os/StartMenu';
 import ContextMenu from '@/components/os/ContextMenu';
 import FileExplorer from '@/components/apps/FileExplorer';
 import ActionCenter from '@/components/os/ActionCenter';
+import GithubViewer from '@/components/apps/GithubViewer';
+import { Notebook, Globe, Folder } from 'lucide-react';
+
 
 export default function Home() {
   const [isMounted, setIsMounted] = useState(false);
-  const { isLocked, setMobileMode, openApp, windows, toggleContextMenu, currentWallpaper, systemBrightness, setHardwareStatus } = useOSStore();
+  const { isLocked, isMobile, setMobileMode, openApp, windows, toggleContextMenu, currentWallpaper, systemBrightness, setHardwareStatus } = useOSStore();
 
   useEffect(() => {
     setIsMounted(true);
@@ -70,41 +75,57 @@ export default function Home() {
       <LockScreen />
 
       {!isLocked && (
-        <div className="absolute inset-0 w-full h-full flex flex-col justify-between pb-12">
+        <>
+          {isMobile ? (
+            /* --- ANDROID UI BRANCH --- */
+            <div className="absolute inset-0 w-full h-full z-10">
+              <MobileEnvironment />
+            </div>
+          ) : (
+            /* --- WINDOWS 11 UI BRANCH --- */
+            <div className="absolute inset-0 w-full h-full flex flex-col justify-between pb-12 z-10">
+              <div className="relative flex-1 w-full h-full overflow-hidden p-4 flex gap-4 items-start content-start flex-wrap">
+                <button
+                  onClick={() => openApp('explorer')}
+                  className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
+                >
+                  <div className="w-10 h-10 bg-yellow-500 rounded flex items-center justify-center text-lg shadow group-hover:scale-105 transition-transform">
+                    <Folder className="h-5 w-5 text-white fill-white/20" />
+                  </div>
+                  <span className="truncate w-full drop-shadow text-white/90">File Explorer</span>
+                </button>
+                <button
+                  onClick={() => openApp('notepad')}
+                  className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
+                >
+                  <div className="w-10 h-10 bg-sky-500 rounded flex items-center justify-center shadow group-hover:scale-105 transition-transform">
+                    <Notebook className="h-5 w-5 text-white" />
+                  </div>
+                  <span className="truncate w-full drop-shadow text-white/90">Notepad</span>
+                </button>
+                <button
+                  onClick={() => openApp('browser')}
+                  className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
+                >
+                  <div className="w-10 h-10 bg-blue-500 rounded flex items-center justify-center shadow group-hover:scale-105 transition-transform">
+                    <Globe className="h-5 w-5 text-white" />
+                  </div>
+                  <span className="truncate w-full drop-shadow text-white/90">Browser</span>
+                </button>
 
-          <div className="relative flex-1 w-full h-full overflow-hidden p-4 flex gap-4 items-start content-start flex-wrap">
+                <Window id="notepad"><Notepad /></Window>
+                <Window id="explorer"><FileExplorer /></Window>
+                <Window id="browser"><Browser /></Window>
+                <Window id="githubViewer"><GithubViewer /></Window>
 
-            <button
-              onClick={() => openApp('notepad')}
-              className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
-            >
-              <div className="w-10 h-10 bg-blue-500 rounded flex items-center justify-center text-lg shadow group-hover:scale-105 transition-transform">
-                📝
+                <StartMenu />
+                <ContextMenu />
+                <ActionCenter />
               </div>
-              <span className="truncate w-full drop-shadow text-white/90">Biography</span>
-            </button>
-
-            <button
-              onClick={() => openApp('explorer')}
-              className="flex flex-col items-center justify-center p-2 rounded-lg border border-transparent hover:bg-white/10 hover:border-white/10 w-20 text-center text-xs gap-1 group transition-all"
-            >
-              <div className="w-10 h-10 bg-yellow-500 rounded flex items-center justify-center text-lg shadow group-hover:scale-105 transition-transform">
-                📂
-              </div>
-              <span className="truncate w-full drop-shadow text-white/90">Projects</span>
-            </button>
-
-            <Window id="notepad"><Notepad /></Window>
-            <Window id="explorer"><FileExplorer /></Window>
-
-            <StartMenu />
-            <ContextMenu />
-            <ActionCenter />
-
-          </div>
-
-          <Taskbar />
-        </div>
+              <Taskbar />
+            </div>
+          )}
+        </>
       )}
     </main>
   );

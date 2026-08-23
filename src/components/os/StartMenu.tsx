@@ -3,7 +3,7 @@
 import { useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useOSStore, AppID } from '@/store/useOSStore';
-import { Folder, FileText, Terminal, Settings, LogOut, RefreshCw } from 'lucide-react';
+import { Folder, Notebook, Terminal, Settings, LogOut, RefreshCw } from 'lucide-react';
 
 export default function StartMenu() {
     const menuRef = useRef<HTMLDivElement | null>(null);
@@ -25,7 +25,7 @@ export default function StartMenu() {
 
     const pinnedApps = [
         { id: 'explorer' as AppID, name: 'File Explorer', icon: <Folder className="h-6 w-6 text-yellow-500" /> },
-        { id: 'notepad' as AppID, name: 'Biography', icon: <FileText className="h-6 w-6 text-blue-400" /> },
+        { id: 'notepad' as AppID, name: 'Notepad', icon: <Notebook className="h-6 w-6 text-sky-400" /> },
         { id: 'terminal' as AppID, name: 'Terminal', icon: <Terminal className="h-6 w-6 text-green-400" /> },
         { id: 'settings' as AppID, name: 'Settings', icon: <Settings className="h-6 w-6 text-gray-400" /> },
     ];
@@ -39,9 +39,8 @@ export default function StartMenu() {
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: 300, opacity: 0 }}
                     transition={{ type: 'spring', stiffness: 350, damping: 35 }}
-                    className="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 w-[95vw] sm:w-135 h-150 rounded-xl win11-glass-dark border border-white/10 shadow-2xl overflow-hidden flex flex-col justify-between p-6"
+                    className="fixed bottom-14 left-1/2 -translate-x-1/2 z-9999 w-[95vw] sm:w-135 h-150 rounded-xl win11-glass-dark border border-white/10 shadow-2xl overflow-hidden flex flex-col justify-between p-6"
                 >
-                    {/* Search Bar */}
                     <div className="w-full">
                         <input
                             type="text"
@@ -50,7 +49,6 @@ export default function StartMenu() {
                         />
                     </div>
 
-                    {/* Pinned Icons Workspace Grid */}
                     <div className="flex-1 mt-6">
                         <div className="flex justify-between items-center px-2 mb-4">
                             <span className="text-xs font-semibold text-white/90">Pinned Apps</span>
@@ -80,7 +78,6 @@ export default function StartMenu() {
                         </div>
                     </div>
 
-                    {/* Project Highlights Section */}
                     <div className="flex-1 border-t border-white/5 pt-4">
                         <span className="text-xs font-semibold text-white/90 px-2 block mb-3">Recommended Work</span>
                         <div className="space-y-1">
@@ -99,7 +96,6 @@ export default function StartMenu() {
                         </div>
                     </div>
 
-                    {/* Footer User Profile & Power Toolbar Anchor */}
                     <div className="h-12 w-[calc(100%+3rem)] -mx-6 -mb-6 bg-black/20 border-t border-white/5 px-6 flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2.5">
                             <div className="h-7 w-7 rounded-full bg-linear-to-tr from-blue-600 to-cyan-400 flex items-center justify-center text-[10px] font-bold">
