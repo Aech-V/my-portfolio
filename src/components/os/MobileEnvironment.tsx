@@ -10,11 +10,11 @@ import Browser from '@/components/apps/Browser';
 import GithubViewer from '@/components/apps/GithubViewer';
 
 export default function MobileEnvironment() {
-    const { 
-        windows, activeAppOrder, openApp, closeApp, minimizeApp, 
-        isOnline, batteryLevel, isCharging, isDarkMode, setBrowserUrl 
+    const {
+        windows, activeAppOrder, openApp, closeApp, minimizeApp,
+        isOnline, batteryLevel, isCharging, isDarkMode, setBrowserUrl
     } = useOSStore();
-    
+
     const [time, setTime] = useState<Date | null>(null);
 
     useEffect(() => {
@@ -27,6 +27,35 @@ export default function MobileEnvironment() {
     const activeAppId = activeAppOrder.length > 0 ? activeAppOrder[activeAppOrder.length - 1] : null;
     const activeApp = activeAppId ? windows[activeAppId] : null;
     const isAppOpen = activeApp && activeApp.isOpen && !activeApp.isMinimized;
+
+    // --- THE FIX: HARDWARE BACK BUTTON INTERCEPTOR ---
+    useEffect(() => {
+        // 1. When an app opens, push a dummy state to the Android browser history
+        if (isAppOpen) {
+            window.history.pushState({ appOpen: true }, '');
+        }
+
+        // 2. Listen for the native Android/iOS back button or swipe
+        const handlePopState = (e: PopStateEvent) => {
+            if (activeAppId) {
+                // Intercept the back button and minimize the app instead of leaving the website
+                minimizeApp(activeAppId);
+            }
+        };
+
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, [isAppOpen, activeAppId, minimizeApp]);
+
+    // Helper to keep history clean when closing via UI buttons
+    const handleUIBack = () => {
+        if (!activeAppId) return;
+        if (window.history.state?.appOpen) {
+            window.history.back(); // Triggers the popstate listener naturally
+        } else {
+            minimizeApp(activeAppId);
+        }
+    };
 
     const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -50,7 +79,7 @@ export default function MobileEnvironment() {
 
     return (
         <div className={`flex flex-col h-full w-full overflow-hidden ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-            
+
             {/* Top Status Bar */}
             <div className="flex items-center justify-between px-4 h-7 text-[10px] font-medium z-50 bg-black/20 backdrop-blur-md shrink-0">
                 <span>{time ? time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
@@ -68,7 +97,14 @@ export default function MobileEnvironment() {
                 {isAppOpen ? (
                     /* Fullscreen App Wrapper */
                     <div className="absolute inset-0 bg-[#1e1e1e] flex flex-col animate-in slide-in-from-bottom-4 duration-300">
-                        {/* App Component (Takes full screen, bottom dock handles navigation) */}
+                        {/* Android App Header */}
+                        <div className="flex items-center h-12 px-2 bg-[#202020] border-b border-white/5 shrink-0">
+                            <button onClick={handleUIBack} className="p-2 hover:bg-white/10 rounded-full">
+                                <ChevronLeft className="h-5 w-5" />
+                            </button>
+                            <span className="ml-2 font-medium text-sm capitalize">{activeApp?.title.split('-')[0]}</span>
+                        </div>
+                        {/* App Component */}
                         <div className="flex-1 overflow-hidden">
                             {renderActiveApp()}
                         </div>
@@ -89,10 +125,10 @@ export default function MobileEnvironment() {
                         {/* Google Search Pill */}
                         <form onSubmit={handleSearchSubmit} className="flex items-center bg-white/20 backdrop-blur-md border border-white/20 h-12 rounded-full px-4 mb-10 shadow-lg">
                             <Search className="h-5 w-5 opacity-70" />
-                            <input 
+                            <input
                                 name="searchQuery"
-                                type="text" 
-                                placeholder="Search..." 
+                                type="text"
+                                placeholder="Search..."
                                 className="bg-transparent border-none outline-none flex-1 ml-3 text-white placeholder-white/60"
                             />
                         </form>
@@ -130,13 +166,16 @@ export default function MobileEnvironment() {
 
             {/* Bottom Navigation Dock */}
             <div className="flex items-center justify-around h-12 bg-black/40 backdrop-blur-xl shrink-0 px-8 z-50">
-                <button onClick={() => activeAppId && closeApp(activeAppId)} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
+                <button onClick={() => {
+                    if (activeAppId) closeApp(activeAppId);
+                    if (window.history.state?.appOpen) window.history.back();
+                }} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
                     <Square className="h-5 w-5" />
                 </button>
-                <button onClick={() => activeAppId && minimizeApp(activeAppId)} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
+                <button onClick={handleUIBack} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
                     <Circle className="h-6 w-6" />
                 </button>
-                <button onClick={() => activeAppId && minimizeApp(activeAppId)} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
+                <button onClick={handleUIBack} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
                     <ChevronLeft className="h-6 w-6" />
                 </button>
             </div>
