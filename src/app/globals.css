@@ -1,5 +1,46 @@
 @import "tailwindcss";
 
+:root, .os-theme[data-theme="dark"] {
+  color-scheme: dark;
+  --os-surface: #191e27;
+  --os-panel: #242b36;
+  --os-toolbar: #202631;
+  --os-field: #121923;
+  --os-text: #f4f7fc;
+  --os-muted: #bac6d8;
+  --os-border: #526078;
+  --os-hover: #344154;
+  --os-accent: #7dd3fc;
+  --os-danger: #fda4af;
+  --os-warning: #fde68a;
+  --os-glass: rgba(25, 30, 39, .96);
+}
+.os-theme[data-theme="light"] {
+  color-scheme: light;
+  --os-surface: #ffffff;
+  --os-panel: #f4f6fa;
+  --os-toolbar: #e8edf5;
+  --os-field: #ffffff;
+  --os-text: #172438;
+  --os-muted: #495a70;
+  --os-border: #718096;
+  --os-hover: #d7e2f0;
+  --os-accent: #075985;
+  --os-danger: #a91836;
+  --os-warning: #765500;
+  --os-glass: rgba(244, 246, 250, .96);
+}
+@utility os-surface { background-color: var(--os-surface); color: var(--os-text); }
+@utility os-panel { background-color: var(--os-panel); color: var(--os-text); }
+@utility os-toolbar { background-color: var(--os-toolbar); color: var(--os-text); }
+@utility os-field { background-color: var(--os-field); color: var(--os-text); }
+@utility os-text { color: var(--os-text); }
+@utility os-muted { color: var(--os-muted); }
+@utility os-border { border-color: var(--os-border); }
+@utility os-accent { color: var(--os-accent); }
+@utility os-danger { color: var(--os-danger); }
+@utility os-warning { color: var(--os-warning); }
+
 @utility win11-glass-light {
   background-color: rgba(255, 255, 255, 0.55);
   backdrop-filter: blur(25px) saturate(160%);
@@ -9,7 +50,8 @@
 }
 
 @utility win11-glass-dark {
-  background-color: rgba(28, 28, 28, 0.65);
+  background-color: var(--os-glass);
+  color: var(--os-text);
   backdrop-filter: blur(25px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), 
@@ -26,7 +68,6 @@
 
 body {
   overflow: hidden;
-  user-select: none;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -35,4 +76,28 @@ body {
 html, body {
   margin: 0;
   padding: 0;
+}
+
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--os-accent, #38bdf8);
+  outline-offset: 2px;
+}
+input, textarea, select { user-select: text; }
+[inert] { pointer-events: none; }
+dialog { overscroll-behavior: contain; }
+.safe-shell { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 20000; transform: translateY(-200%); border-radius: 8px; background: #075985; padding: 12px 16px; color: white; }
+.skip-link:focus { transform: none; }
+@media (pointer: coarse) {
+  button, a, input:not([type="checkbox"]):not([type="range"]), select { min-height: 44px; }
+  button { min-width: 44px; }
+  input:not([type="checkbox"]):not([type="range"]), textarea, select { font-size: 16px; }
+  .window-resize-handle { min-height: 0; min-width: 0; }
+  [data-window-titlebar] { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+[data-reduced-motion="true"] *, [data-reduced-motion="true"] *::before, [data-reduced-motion="true"] *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
 }

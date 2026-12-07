@@ -1,7 +1,9 @@
 'use client';
+import { useShallow } from 'zustand/react/shallow';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Lock, Sun, Moon, ShieldCheck, KeyRound, Loader2 } from 'lucide-react';
+import { useClientReady } from '@/hooks/useClientReady';
 import { useOSStore } from '@/store/useOSStore';
 
 interface LoginScreenProps {
@@ -12,13 +14,11 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
     const [keyInput, setKeyInput] = useState('');
     const [authError, setAuthError] = useState(false);
     const [isAuthenticating, setIsAuthenticating] = useState(false);
-    const [isMounted, setIsMounted] = useState(false);
+    const isMounted = useClientReady();
 
-    const { isDarkMode, toggleTheme } = useOSStore();
+    const { isDarkMode, toggleTheme } = useOSStore(useShallow(state => ({ isDarkMode: state.isDarkMode, toggleTheme: state.toggleTheme })));
 
-    useEffect(() => {
-        setIsMounted(true);
-    }, []);
+
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -49,7 +49,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
 
             {/* Floating Theme Toggle (Remains the same) */}
             <div className="absolute top-6 right-6 sm:top-8 sm:right-8">
-                <button onClick={toggleTheme} className={`p-2.5 rounded-full backdrop-blur-md border transition-all duration-300 ${isDarkMode ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white/70 hover:text-white shadow-[0_0_15px_rgba(255,255,255,0.05)]' : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-500 hover:text-gray-900 shadow-sm'}`}>
+                <button aria-label="Toggle theme" onClick={toggleTheme} className={`p-2.5 rounded-full backdrop-blur-md border transition-all duration-300 ${isDarkMode ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white/70 hover:text-white shadow-[0_0_15px_rgba(255,255,255,0.05)]' : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-500 hover:text-gray-900 shadow-sm'}`}>
                     {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 </button>
             </div>
@@ -88,7 +88,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
                                     placeholder="Enter your secret key"
                                 />
                             </div>
-                            {authError && <p className="mt-2 text-xs font-medium text-red-500 animate-pulse">Access Denied. Invalid authentication key.</p>}
+                            {authError && <p role="alert" className="mt-2 text-xs font-medium text-red-500 animate-pulse">Access Denied. Invalid authentication key.</p>}
                         </div>
 
                         <div>

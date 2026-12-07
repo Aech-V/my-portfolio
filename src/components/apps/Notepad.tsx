@@ -1,168 +1,129 @@
 'use client';
+import { useShallow } from 'zustand/react/shallow';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useOSStore } from '@/store/useOSStore';
+import { useVisitorFilesStore } from '@/store/useVisitorFilesStore';
+import { isVisitorFile } from '@/lib/visitor-files';
+import { useAppSessionsStore } from '@/store/useAppSessionsStore';
+import FileNameDialog from '@/components/os/FileNameDialog';
+import MenuButton from '@/components/os/ActionMenu';
 import { Save, FilePlus } from 'lucide-react';
 
 export default function Notepad() {
-    const { updateAppTitle, activeNote, openNoteInNotepad, isMobile } = useOSStore();
-    
-    const [content, setContent] = useState('');
-    const [title, setTitle] = useState('Untitled');
-    const [noteId, setNoteId] = useState<string | null>(null);
-    const [isDirty, setIsDirty] = useState(false);
-    const [statusMsg, setStatusMsg] = useState('Windows (CRLF)');
-
+    const { updateAppTitle, openNoteInNotepad, isMobile, closeApp } = useOSStore(useShallow(state => ({ updateAppTitle: state.updateAppTitle, openNoteInNotepad: state.openNoteInNotepad, isMobile: state.isMobile, closeApp: state.closeApp })));
+    const drafts = useAppSessionsStore(state => state.drafts);
+    const selectedDraft = useAppSessionsStore(state => state.selectedDraft);
+    const editDraft = useAppSessionsStore(state => state.editDraft);
+    const selectDraft = useAppSessionsStore(state => state.selectDraft);
+    const markSaved = useAppSessionsStore(state => state.markSaved);
+    const sessionError = useAppSessionsStore(state => state.storageError);
+    const draft = drafts.find(item => item.key === selectedDraft) ?? drafts[0];
+    const { content, title, noteId, dirty: isDirty } = draft;
+    const [saveAs, setSaveAs] = useState<{ forceNew: boolean } | null>(null);
+    const [statusMsg, setStatusMsg] = useState('Drafts are restored on this device.');
+    const options = useAppSessionsStore(state => state.notepadOptions);
+    const setOptions = useAppSessionsStore(state => state.setNotepadOptions);
+    const wordWrap = options.wordWrap;
+    const showStatusBar = options.showEncoding;
+    const savePersonalNote = useVisitorFilesStore(state => state.saveNote);
+    const hydratePersonalFiles = useVisitorFilesStore(state => state.hydrate);
+    const storageError = useVisitorFilesStore(state => state.storageError);
+    const isPublished = Boolean(noteId && !isVisitorFile(noteId));
     useEffect(() => {
-        if (activeNote) {
-            setContent(activeNote.content);
-            setTitle(activeNote.title);
-            setNoteId(activeNote.id);
-            setIsDirty(false);
-        } else {
-            setContent('');
-            setTitle('Untitled');
-            setNoteId(null);
-        }
-    }, [activeNote]);
-
-    const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        setContent(e.target.value);
-        if (!isDirty) {
-            setIsDirty(true);
-            updateAppTitle('notepad', `*${title} - Notepad`);
-        }
-    };
-
-    const handleSave = async (forceNew: boolean = false) => {
-        let saveTitle = title;
-        if (forceNew || (!noteId && title === 'Untitled')) {
-            const userInput = window.prompt('Enter file name:', title);
-            if (userInput === null) return;
-            saveTitle = userInput.trim() || 'Untitled';
-            setTitle(saveTitle);
-        }
-
-        setStatusMsg('Saving to disk...');
-        const isUpdating = noteId && !forceNew;
-        const method = isUpdating ? 'PUT' : 'POST';
-        const payload = isUpdating
-            ? { id: noteId, title: saveTitle, content }
-            : { title: saveTitle, content };
-
+        updateAppTitle('notepad', `${isDirty ? '*' : ''}${title} - Notepad`);
+    }, [title, isDirty, updateAppTitle]);
+    useEffect(() => {
+        try { hydratePersonalFiles(); } catch { /* A storage error is shown below. */ }
+    }, [hydratePersonalFiles]);
+    const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => editDraft(draft.key, e.target.value);
+    const saveWithTitle = useCallback((name: string, forceNew: boolean) => {
+        const saveTitle = name.trim();
         try {
-            const res = await fetch('/api/notes', {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-            const result = await res.json();
-
-            if (result.success) {
-                setIsDirty(false);
-                updateAppTitle('notepad', `${saveTitle} - Notepad`);
-                setStatusMsg('Saved successfully.');
-                setNoteId(result.data._id);
-                openNoteInNotepad({ id: result.data._id, title: saveTitle, content });
-                setTimeout(() => setStatusMsg('Windows (CRLF)'), 3000);
-            } else {
-                setStatusMsg('Error saving file.');
-            }
+            const existing = useVisitorFilesStore.getState().notes.find(note => note._id === noteId);
+            const id = !forceNew && existing ? existing._id : `local-${crypto.randomUUID()}`;
+            savePersonalNote({ _id: id, title: saveTitle, content, parentId: existing?.parentId ?? 'documents', updatedAt: new Date().toISOString() });
+            markSaved(draft.key, id, saveTitle, content);
+            setStatusMsg('Saved on this device.');
+            return true;
         } catch (error) {
-            setStatusMsg('Network Error.');
+            setStatusMsg(error instanceof Error ? error.message : 'Could not save. Your draft has not been changed.');
+            return false;
         }
-    };
-
+    }, [noteId, content, savePersonalNote, markSaved, draft.key]);
+    const handleSave = useCallback((forceNew: boolean = false) => {
+        if (forceNew || isPublished || !noteId) setSaveAs({ forceNew });
+        else saveWithTitle(title, forceNew);
+    }, [isPublished, noteId, title, saveWithTitle]);
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                e.preventDefault();
-                handleSave(e.shiftKey);
+            const state = useOSStore.getState();
+            if (!e.defaultPrevented && !(e.target instanceof HTMLElement && e.target.closest('dialog')) && !state.isLocked && !state.windows.notepad.isMinimized && state.focusedAppId === 'notepad' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault(); handleSave(e.shiftKey);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [content, title, noteId, isDirty]);
-
+    }, [handleSave]);
     return (
-        <div className="flex flex-col h-full w-full bg-[#1e1e1e] text-white/90 font-sans">
+        <div className="flex flex-col h-full w-full overflow-y-auto os-surface os-text font-sans">
             
             {/* ANDROID MOBILE HEADER */}
             {isMobile && (
-                <div className="flex items-center justify-between h-14 bg-[#202020] border-b border-white/5 px-4 shrink-0 select-none">
-                    <span className="font-medium text-sm text-white/90 truncate mr-4">
+                <div className="flex items-center justify-between h-14 os-toolbar border-b os-border px-4 shrink-0 select-none">
+                    <span className="font-medium text-sm os-text truncate mr-4">
                         {isDirty ? `*${title}` : title}
                     </span>
                     <div className="flex items-center gap-5">
-                        <button onClick={() => openNoteInNotepad({ id: null, title: 'Untitled', content: '' })} className="text-white/60 hover:text-white transition-colors">
+                        <button aria-label="New note" onClick={() => openNoteInNotepad({ id: null, title: 'Untitled', content: '' })} className="h-11 w-11 flex items-center justify-center os-muted hover:os-text transition-colors">
                             <FilePlus className="h-5 w-5" />
                         </button>
-                        <button onClick={() => handleSave(false)} className="text-sky-400 hover:text-sky-300 transition-colors">
+                        <button aria-label="Save note" onClick={() => handleSave(false)} className="h-11 w-11 flex items-center justify-center os-accent hover:text-sky-300 transition-colors">
                             <Save className="h-5 w-5" />
                         </button>
                     </div>
                 </div>
             )}
 
-            {/* WINDOWS DESKTOP HEADER */}
-            {!isMobile && (
-                <div className="flex items-center h-8 bg-[#202020] border-b border-white/5 px-2 text-xs select-none shrink-0">
-                    <div className="relative group">
-                        <button className="px-3 py-1 hover:bg-white/10 rounded transition-colors cursor-default">File</button>
-                        <div className="absolute top-full left-0 hidden group-hover:flex flex-col w-56 bg-[#2d2d2d] border border-white/10 rounded shadow-2xl py-1 z-50">
-                            <button onClick={() => openNoteInNotepad({ id: null, title: 'Untitled', content: '' })} className="px-4 py-1.5 text-left hover:bg-sky-500 hover:text-white transition-colors">
-                                New <span className="float-right opacity-50">Ctrl+N</span>
-                            </button>
-                            <button onClick={() => handleSave(false)} className="px-4 py-1.5 text-left hover:bg-sky-500 hover:text-white transition-colors">
-                                Save <span className="float-right opacity-50">Ctrl+S</span>
-                            </button>
-                            <button onClick={() => handleSave(true)} className="px-4 py-1.5 text-left hover:bg-sky-500 hover:text-white transition-colors">
-                                Save As... <span className="float-right opacity-50">Ctrl+Shift+S</span>
-                            </button>
-                            <div className="h-px bg-white/10 my-1"></div>
-                            <button onClick={() => {}} className="px-4 py-1.5 text-left hover:bg-red-500 hover:text-white transition-colors">Exit</button>
-                        </div>
-                    </div>
-                    <div className="relative group">
-                        <button className="px-3 py-1 hover:bg-white/10 rounded transition-colors cursor-default">Edit</button>
-                        <div className="absolute top-full left-0 hidden group-hover:flex flex-col w-48 bg-[#2d2d2d] border border-white/10 rounded shadow-2xl py-1 z-50 text-white/50">
-                            <button className="px-4 py-1.5 text-left hover:bg-white/5 transition-colors cursor-not-allowed">Undo <span className="float-right opacity-50">Ctrl+Z</span></button>
-                            <div className="h-px bg-white/10 my-1"></div>
-                            <button className="px-4 py-1.5 text-left hover:bg-white/5 transition-colors cursor-not-allowed">Cut <span className="float-right opacity-50">Ctrl+X</span></button>
-                            <button className="px-4 py-1.5 text-left hover:bg-white/5 transition-colors cursor-not-allowed">Copy <span className="float-right opacity-50">Ctrl+C</span></button>
-                            <button className="px-4 py-1.5 text-left hover:bg-white/5 transition-colors cursor-not-allowed">Paste <span className="float-right opacity-50">Ctrl+V</span></button>
-                        </div>
-                    </div>
-                    <div className="relative group">
-                        <button className="px-3 py-1 hover:bg-white/10 rounded transition-colors cursor-default">View</button>
-                        <div className="absolute top-full left-0 hidden group-hover:flex flex-col w-48 bg-[#2d2d2d] border border-white/10 rounded shadow-2xl py-1 z-50">
-                            <button className="px-4 py-1.5 text-left hover:bg-sky-500 hover:text-white transition-colors flex justify-between items-center">
-                                Word Wrap <span className="text-sky-400">✓</span>
-                            </button>
-                            <button className="px-4 py-1.5 text-left hover:bg-sky-500 hover:text-white transition-colors flex justify-between items-center">
-                                Status Bar <span className="text-sky-400">✓</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <nav aria-label="Notepad commands" className="flex min-h-11 shrink-0 items-center gap-1 border-b os-border os-toolbar px-2 text-sm">
+                <MenuButton label="File" className="min-h-11 rounded px-3 hover:bg-[var(--os-hover)]" items={[
+                    {label:'New note',action:()=>openNoteInNotepad({id:null,title:'Untitled',content:''})},
+                    {label:'Save',action:()=>handleSave(false),hint:'Ctrl+S'}, {label:'Save as',action:()=>handleSave(true),hint:'Ctrl+Shift+S'},
+                    {label:'Close Notepad',action:()=>closeApp('notepad')},
+                ]} />
+                {!isMobile && <MenuButton label="Edit" className="min-h-11 rounded px-3 hover:bg-[var(--os-hover)]" items={['Undo','Cut','Copy','Paste'].map(label=>({label,disabled:true,hint:'Use the text editor’s native keyboard shortcuts',action:()=>{}}))} />}
+                <MenuButton label="View" className="min-h-11 rounded px-3 hover:bg-[var(--os-hover)]" items={[
+                    {label:'Word wrap',checked:wordWrap,action:()=>setOptions({wordWrap:!wordWrap})},
+                    {label:'Encoding indicator',checked:showStatusBar,action:()=>setOptions({showEncoding:!showStatusBar})},
+                ]} />
+            </nav>
 
+            <p className="shrink-0 px-4 py-2 text-[11px] os-muted border-b os-border">{isPublished ? 'Published document. Save creates a personal copy.' : 'Personal note · stored only on this device'}</p>
+
+            <label className="flex items-center gap-2 px-4 py-2 text-xs border-b os-border">
+                Open notes and drafts
+                <select aria-label="Open notes and drafts" value={selectedDraft} onChange={event => selectDraft(event.target.value)} className="flex-1 min-w-0 os-toolbar rounded px-2 py-1">
+                    {drafts.map(item => <option key={item.key} value={item.key}>{item.dirty ? '* ' : ''}{item.title}</option>)}
+                </select>
+            </label>
             {/* TEXT EDITOR CANVAS */}
             <textarea
+                data-focus-entry aria-label="Note content" maxLength={100_000}
                 value={content}
                 onChange={handleChange}
                 spellCheck={false}
-                className="flex-1 w-full p-4 bg-transparent resize-none outline-none font-mono text-[14px] leading-relaxed text-white/90 placeholder-white/30 overflow-y-auto"
+                wrap={wordWrap ? 'soft' : 'off'}
+                className="min-h-16 flex-1 w-full p-4 bg-transparent resize-none outline-none font-mono text-[14px] leading-relaxed os-text placeholder:text-[var(--os-muted)] overflow-y-auto"
                 placeholder="Start typing..."
             />
 
-            {/* WINDOWS DESKTOP STATUS BAR - Hidden on Mobile */}
-            {!isMobile && (
-                <div className="flex items-center justify-between h-7 bg-[#202020] border-t border-white/5 px-4 text-[10px] text-white/50 select-none shrink-0">
-                    <span>UTF-8</span>
-                    <span>{statusMsg}</span>
+            {saveAs && <FileNameDialog title={isPublished ? "Save a personal copy" : "Save personal note"} initialValue={title} maxLength={200} error={storageError ?? sessionError ?? statusMsg} onSubmit={name => saveWithTitle(name, saveAs.forceNew)} onCancel={() => setSaveAs(null)} />}
+
+            {/* Save feedback is visible on both desktop and mobile. */}
+            <div role="status" className="flex items-center justify-between min-h-7 os-toolbar border-t os-border px-4 text-[10px] os-muted select-none shrink-0">
+                    {showStatusBar && <span>UTF-8</span>}
+                    <span>{storageError ?? sessionError ?? statusMsg}</span>
                 </div>
-            )}
         </div>
     );
 }

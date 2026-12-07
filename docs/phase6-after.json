@@ -1,0 +1,65 @@
+{
+  "conditions": "Fresh Edge context per run, 390x844, touch, 4x CPU slowdown, 150ms latency, 200000 B/s downstream; localhost production server",
+  "runs": [
+    {
+      "run": 1,
+      "locked": {
+        "lcp": 4356,
+        "longTasks": 7,
+        "longTaskMs": 2238,
+        "fcp": 4356,
+        "jsRequests": 12,
+        "jsEncodedBytes": 215902,
+        "resourceBytes": 266678
+      },
+      "unlockMs": 1724,
+      "lightWallpaper": [
+        {
+          "url": "/wallpapers/win11-light-640.webp",
+          "bytes": 37220,
+          "duration": 356.6000000089407
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "locked": {
+        "lcp": 3432,
+        "longTasks": 5,
+        "longTaskMs": 1419,
+        "fcp": 3432,
+        "jsRequests": 12,
+        "jsEncodedBytes": 215902,
+        "resourceBytes": 264034
+      },
+      "unlockMs": 1734,
+      "lightWallpaper": [
+        {
+          "url": "/wallpapers/win11-light-640.webp",
+          "bytes": 37220,
+          "duration": 366.5
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "locked": {
+        "lcp": 4880,
+        "longTasks": 7,
+        "longTaskMs": 2546,
+        "fcp": 4880,
+        "jsRequests": 12,
+        "jsEncodedBytes": 215902,
+        "resourceBytes": 264034
+      },
+      "unlockMs": 1529,
+      "lightWallpaper": [
+        {
+          "url": "/wallpapers/win11-light-640.webp",
+          "bytes": 37220,
+          "duration": 375.90000000596046
+        }
+      ]
+    }
+  ]
+}

@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { Project } from '@/models/Project';
 import { Note } from '@/models/Note';
+import { requireAdmin } from '@/lib/admin-auth';
+import { validateParent } from '@/lib/folder-integrity';
+import { ApiError, apiFailure, objectId, readBody } from '@/lib/api-validation';
+import { validateExternalUrl } from '@/lib/web-address';
+import { validateCaseStudy } from '@/lib/project-validation';
 
-// Security Interceptor
-const isAuthenticated = (req: NextRequest | Request) => {
-    const adminKey = req.headers.get('x-admin-key');
-    return adminKey === process.env.ADMIN_SECRET_KEY;
-};
+function projectUrl(value: unknown) {
+    try { return validateExternalUrl(value); }
+    catch (error) { throw new ApiError(400, error instanceof Error ? error.message : 'Invalid project URL.'); }
+}
 
 export async function GET() {
     try {
@@ -15,69 +19,72 @@ export async function GET() {
         const projects = await Project.find({}).lean();
         return NextResponse.json({ success: true, data: projects });
     } catch (error) {
-        return NextResponse.json({ success: false, error: 'Failed to fetch' }, { status: 500 });
+        return apiFailure(error, 'Failed to fetch projects.');
     }
 }
 
 export async function POST(req: NextRequest) {
-    if (!isAuthenticated(req)) return NextResponse.json({ error: 'Unauthorized Access' }, { status: 401 });
+    const denied = requireAdmin(req); if (denied) return denied;
 
     try {
-        const body = await req.json();
+        const body = await readBody(req);
+        const caseStudy = validateCaseStudy(body);
         const { name, category, description, liveUrl, githubUrl, techStack, features, docTitle, docContent } = body;
+        const urls = { liveUrl: projectUrl(liveUrl), githubUrl: projectUrl(githubUrl) };
 
         await connectToDatabase();
+        const parentId = await validateParent(category ?? 'root');
         let generatedDocId = undefined;
 
-        if (docTitle && docTitle.trim() !== '') {
+        if (typeof docTitle === 'string' && docTitle.trim() !== '') {
             const newNoteAsset = await Note.create({
                 title: `${docTitle.trim()} - Documentation`,
                 content: docContent || `Technical manual for ${name}.`,
-                parentId: category || 'root' // <-- NEW: Saves to the exact same folder as the project
+                parentId
             });
             generatedDocId = newNoteAsset._id.toString();
         }
 
         const newProject = await Project.create({
-            name, category, description, liveUrl, githubUrl, techStack, features, documentationId: generatedDocId
+            name, category: parentId, description, ...urls, techStack, features, ...caseStudy, documentationId: generatedDocId
         });
 
         return NextResponse.json({ success: true, data: newProject });
     } catch (error) {
-        return NextResponse.json({ success: false, error: 'Failed to create' }, { status: 500 });
+        return apiFailure(error, 'Failed to create project.');
     }
 }
 
 export async function PUT(req: NextRequest) {
-    if (!isAuthenticated(req)) return NextResponse.json({ error: 'Unauthorized Access' }, { status: 401 });
+    const denied = requireAdmin(req); if (denied) return denied;
 
     try {
-        const body = await req.json();
+        const body = await readBody(req);
+        const caseStudy = validateCaseStudy(body);
         const { id, name, category, description, liveUrl, githubUrl, techStack, features } = body;
+        const urls = { ...(liveUrl === undefined ? {} : { liveUrl: projectUrl(liveUrl) }), ...(githubUrl === undefined ? {} : { githubUrl: projectUrl(githubUrl) }) };
 
+        const projectId = objectId(id);
         await connectToDatabase();
+        const parentId = category === undefined ? undefined : await validateParent(category);
         const updatedProject = await Project.findByIdAndUpdate(
-            id,
-            { name, category, description, liveUrl, githubUrl, techStack, features },
-            { new: true }
+            projectId,
+            { name, category: parentId, description, ...urls, techStack, features, ...caseStudy },
+            { new: true, runValidators: true }
         );
 
+        if (!updatedProject) throw new ApiError(404, 'Project not found.');
         return NextResponse.json({ success: true, data: updatedProject });
     } catch (error) {
-        return NextResponse.json({ success: false, error: 'Failed to update' }, { status: 500 });
+        return apiFailure(error, 'Failed to update project.');
     }
 }
 
 export async function DELETE(req: NextRequest) {
+    const denied = requireAdmin(req); if (denied) return denied;
     try {
-        const adminKey = req.headers.get('x-admin-key');
-        if (adminKey !== process.env.ADMIN_SECRET_KEY) {
-            return NextResponse.json({ success: false, error: 'Unauthorized Access - Invalid Admin Key' }, { status: 401 });
-        }
-
-        // 2. Extract ID from JSON Body
-        const body = await req.json();
-        const { id } = body;
+        const body = await readBody(req);
+        const id = objectId(body.id);
 
         if (!id) {
             return NextResponse.json({ success: false, error: 'Project ID is missing from request body' }, { status: 400 });
@@ -105,8 +112,8 @@ export async function DELETE(req: NextRequest) {
 
         return NextResponse.json({ success: true });
         
-    } catch (error: any) {
+    } catch (error) {
         console.error("FATAL DELETE API ERROR:", error);
-        return NextResponse.json({ success: false, error: error.message || 'Internal Server Error' }, { status: 500 });
+        return apiFailure(error, 'Failed to delete project.');
     }
 }

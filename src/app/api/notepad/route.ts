@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { Notepad } from '@/models/Notepad';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export async function POST(req: Request) {
+    const denied = requireAdmin(req); if (denied) return denied;
     try {
         const { text } = await req.json();
 

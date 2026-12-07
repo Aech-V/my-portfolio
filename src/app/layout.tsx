@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { portfolioProfile as profile, profileName } from '@/lib/portfolio-profile';
+import { safePublicUrl } from '@/lib/project-content';
+import AccessibilityProvider from '@/components/os/AccessibilityProvider';
 
 export const metadata: Metadata = {
-  title: 'Developer Portfolio OS',
-  description: 'Windows 11 Inspired Architectural Design Portfolio',
+  title: { default: `${profileName} | Portfolio OS`, template: `%s | ${profileName}` },
+  description: profile.introduction,
+  ...(safePublicUrl(profile.siteUrl) ? { metadataBase: new URL(profile.siteUrl) } : {}),
+  openGraph: { title: `${profileName} | Portfolio OS`, description: profile.introduction, type: 'website' },
 };
 
 export default function RootLayout({
@@ -12,9 +17,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full w-full select-none overflow-hidden">
+    <html lang="en" className="h-full w-full overflow-hidden">
       <body className="h-full w-full bg-black text-white antialiased">
-        {children}
+        <AccessibilityProvider>{children}</AccessibilityProvider>
       </body>
     </html>
   );

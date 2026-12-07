@@ -1,0 +1,47 @@
+{
+  "conditions": "Fresh Edge context per run, 390x844, touch, 4x CPU slowdown, 150ms latency, 200000 B/s downstream; localhost production server",
+  "runs": [
+    {
+      "run": 1,
+      "locked": {
+        "lcp": 4936,
+        "longTasks": 8,
+        "longTaskMs": 2466,
+        "fcp": 4936,
+        "jsRequests": 11,
+        "jsEncodedBytes": 225383,
+        "resourceBytes": 311769
+      },
+      "unlockMs": 1905,
+      "lightWallpaper": []
+    },
+    {
+      "run": 2,
+      "locked": {
+        "lcp": 6040,
+        "longTasks": 7,
+        "longTaskMs": 3231,
+        "fcp": 6040,
+        "jsRequests": 11,
+        "jsEncodedBytes": 225383,
+        "resourceBytes": 309344
+      },
+      "unlockMs": 2077,
+      "lightWallpaper": []
+    },
+    {
+      "run": 3,
+      "locked": {
+        "lcp": 6328,
+        "longTasks": 9,
+        "longTaskMs": 3506,
+        "fcp": 6328,
+        "jsRequests": 11,
+        "jsEncodedBytes": 225383,
+        "resourceBytes": 309344
+      },
+      "unlockMs": 1828,
+      "lightWallpaper": []
+    }
+  ]
+}

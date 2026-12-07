@@ -1,184 +1,64 @@
 'use client';
-
-import { useState, useEffect } from 'react';
-import { useOSStore, AppID } from '@/store/useOSStore';
-import { Wifi, Battery, BatteryCharging, Search, Folder, Notebook, Globe, ChevronLeft, Circle, Square } from 'lucide-react';
-import { FaGithub } from 'react-icons/fa';
-import FileExplorer from '@/components/apps/FileExplorer';
-import Notepad from '@/components/apps/Notepad';
-import Browser from '@/components/apps/Browser';
-import GithubViewer from '@/components/apps/GithubViewer';
+import { useShallow } from 'zustand/react/shallow';
+import { useEffect, useState } from 'react';
+import { useOSStore } from '@/store/useOSStore';
+import { useAppSessionsStore } from '@/store/useAppSessionsStore';
+import { useContentStore } from '@/store/useContentStore';
+import { useVisitorFilesStore } from '@/store/useVisitorFilesStore';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
+import { appRegistry } from '@/lib/app-registry';
+import { focusAppEntry } from '@/lib/focus';
+import { mobileBackAction } from '@/lib/mobile-navigation';
+import { parseRepository } from '@/lib/web-address';
+import { portfolioProfile } from '@/lib/portfolio-profile';
+import { AppRenderer } from './AppRenderer';
+import { AppIcon } from './AppIcon';
+import MobileSearch from './MobileSearch';
+import ActionCenter from './ActionCenter';
+import Modal from './Modal';
+import { Wifi, WifiOff, ChevronLeft, Circle, Square, X, SlidersHorizontal } from 'lucide-react';
 
 export default function MobileEnvironment() {
-    const {
-        windows, activeAppOrder, openApp, closeApp, minimizeApp,
-        isOnline, batteryLevel, isCharging, isDarkMode, setBrowserUrl
-    } = useOSStore();
-
-    const [time, setTime] = useState<Date | null>(null);
-
+    const { windows, focusedAppId, activeAppOrder, openApp, focusApp, closeApp, showDesktop, isOnline, batteryLevel, setActionCenterOpen, isActionCenterOpen } = useOSStore(useShallow(state => ({ windows: state.windows, focusedAppId: state.focusedAppId, activeAppOrder: state.activeAppOrder, openApp: state.openApp, focusApp: state.focusApp, closeApp: state.closeApp, showDesktop: state.showDesktop, isOnline: state.isOnline, batteryLevel: state.batteryLevel, setActionCenterOpen: state.setActionCenterOpen, isActionCenterOpen: state.isActionCenterOpen })));
+    const [showRecents, setShowRecents] = useState(false);
+    const visual = useVisualViewport();
+    const activeApp = focusedAppId ? windows[focusedAppId] : null;
+    const isAppOpen = Boolean(activeApp?.isOpen && !activeApp.isMinimized);
+    const handleBack = () => {
+        const os = useOSStore.getState();
+        const sessions = useAppSessionsStore.getState();
+        const folders = [...useContentStore.getState().folders, ...useVisitorFilesStore.getState().folders];
+        let repositoryKey = '';
+        try { const repository = parseRepository(os.githubRepoUrl); repositoryKey = repository.owner + '/' + repository.repo; } catch { /* No selected repository. */ }
+        const path = sessions.repositoryPaths[repositoryKey] ?? '';
+        const action = mobileBackAction({ app: os.focusedAppId, projectId: sessions.explorer.projectId, directory: sessions.explorer.directory, browserIndex: sessions.tabs.find(tab => tab.id === sessions.activeTabId)?.historyIndex ?? 0, repositoryPath: path });
+        if (action === 'project') sessions.updateExplorer({ projectId: null });
+        else if (action === 'directory') { const parent = folders.find(folder => folder._id === sessions.explorer.directory)?.parentId; sessions.updateExplorer({ directory: parent && parent !== 'root' ? parent : 'all', projectId: null, search: '' }); }
+        else if (action === 'browser') sessions.travel(-1);
+        else if (action === 'repository') sessions.setRepositoryPath(repositoryKey, path.split('/').slice(0,-1).join('/'));
+        else showDesktop();
+    };
     useEffect(() => {
-        setTime(new Date());
-        const timer = setInterval(() => setTime(new Date()), 1000);
-        return () => clearInterval(timer);
-    }, []);
-
-    // Identify which app is currently open and focused
-    const activeAppId = activeAppOrder.length > 0 ? activeAppOrder[activeAppOrder.length - 1] : null;
-    const activeApp = activeAppId ? windows[activeAppId] : null;
-    const isAppOpen = activeApp && activeApp.isOpen && !activeApp.isMinimized;
-
-    // --- THE FIX: HARDWARE BACK BUTTON INTERCEPTOR ---
-    useEffect(() => {
-        // 1. When an app opens, push a dummy state to the Android browser history
-        if (isAppOpen) {
-            window.history.pushState({ appOpen: true }, '');
-        }
-
-        // 2. Listen for the native Android/iOS back button or swipe
-        const handlePopState = (e: PopStateEvent) => {
-            if (activeAppId) {
-                // Intercept the back button and minimize the app instead of leaving the website
-                minimizeApp(activeAppId);
-            }
-        };
-
-        window.addEventListener('popstate', handlePopState);
-        return () => window.removeEventListener('popstate', handlePopState);
-    }, [isAppOpen, activeAppId, minimizeApp]);
-
-    // Helper to keep history clean when closing via UI buttons
-    const handleUIBack = () => {
-        if (!activeAppId) return;
-        if (window.history.state?.appOpen) {
-            window.history.back(); // Triggers the popstate listener naturally
-        } else {
-            minimizeApp(activeAppId);
-        }
-    };
-
-    const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const formData = new FormData(e.currentTarget);
-        const query = formData.get('searchQuery')?.toString();
-        if (query) {
-            setBrowserUrl(`https://www.google.com/search?q=${encodeURIComponent(query)}&igu=1`);
-            openApp('browser');
-        }
-    };
-
-    const renderActiveApp = () => {
-        switch (activeAppId) {
-            case 'explorer': return <FileExplorer />;
-            case 'notepad': return <Notepad />;
-            case 'browser': return <Browser />;
-            case 'githubViewer': return <GithubViewer />;
-            default: return null;
-        }
-    };
-
-    return (
-        <div className={`flex flex-col h-full w-full overflow-hidden ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-
-            {/* Top Status Bar */}
-            <div className="flex items-center justify-between px-4 h-7 text-[10px] font-medium z-50 bg-black/20 backdrop-blur-md shrink-0">
-                <span>{time ? time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-                <div className="flex items-center gap-2">
-                    <Wifi className="h-3 w-3" />
-                    <div className="flex items-center gap-0.5">
-                        {batteryLevel !== null ? `${batteryLevel}%` : '100%'}
-                        {isCharging ? <BatteryCharging className="h-3.5 w-3.5 text-green-400" /> : <Battery className="h-3.5 w-3.5" />}
-                    </div>
-                </div>
-            </div>
-
-            {/* Main Content Area */}
-            <div className="flex-1 relative overflow-hidden">
-                {isAppOpen ? (
-                    /* Fullscreen App Wrapper */
-                    <div className="absolute inset-0 bg-[#1e1e1e] flex flex-col animate-in slide-in-from-bottom-4 duration-300">
-                        {/* Android App Header */}
-                        <div className="flex items-center h-12 px-2 bg-[#202020] border-b border-white/5 shrink-0">
-                            <button onClick={handleUIBack} className="p-2 hover:bg-white/10 rounded-full">
-                                <ChevronLeft className="h-5 w-5" />
-                            </button>
-                            <span className="ml-2 font-medium text-sm capitalize">{activeApp?.title.split('-')[0]}</span>
-                        </div>
-                        {/* App Component */}
-                        <div className="flex-1 overflow-hidden">
-                            {renderActiveApp()}
-                        </div>
-                    </div>
-                ) : (
-                    /* Android Home Screen */
-                    <div className="flex flex-col h-full p-6 animate-in fade-in duration-300">
-                        {/* Clock Widget */}
-                        <div className="mt-12 mb-8 text-center text-shadow-md">
-                            <h1 className="text-6xl font-light tracking-tighter">
-                                {time ? time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '00:00'}
-                            </h1>
-                            <p className="text-sm font-medium mt-2 opacity-80">
-                                {time ? time.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) : ''}
-                            </p>
-                        </div>
-
-                        {/* Google Search Pill */}
-                        <form onSubmit={handleSearchSubmit} className="flex items-center bg-white/20 backdrop-blur-md border border-white/20 h-12 rounded-full px-4 mb-10 shadow-lg">
-                            <Search className="h-5 w-5 opacity-70" />
-                            <input
-                                name="searchQuery"
-                                type="text"
-                                placeholder="Search..."
-                                className="bg-transparent border-none outline-none flex-1 ml-3 text-white placeholder-white/60"
-                            />
-                        </form>
-
-                        {/* App Grid */}
-                        <div className="grid grid-cols-4 gap-y-8 gap-x-4 mt-auto mb-10">
-                            <button onClick={() => openApp('explorer')} className="flex flex-col items-center gap-2">
-                                <div className="h-14 w-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10 shadow-lg active:scale-95 transition-transform">
-                                    <Folder className="h-7 w-7 text-yellow-400 fill-yellow-400/20" />
-                                </div>
-                                <span className="text-[10px] font-medium text-shadow">Files</span>
-                            </button>
-                            <button onClick={() => openApp('browser')} className="flex flex-col items-center gap-2">
-                                <div className="h-14 w-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10 shadow-lg active:scale-95 transition-transform">
-                                    <Globe className="h-7 w-7 text-blue-400" />
-                                </div>
-                                <span className="text-[10px] font-medium text-shadow">Browser</span>
-                            </button>
-                            <button onClick={() => openApp('notepad')} className="flex flex-col items-center gap-2">
-                                <div className="h-14 w-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10 shadow-lg active:scale-95 transition-transform">
-                                    <Notebook className="h-7 w-7 text-sky-400" />
-                                </div>
-                                <span className="text-[10px] font-medium text-shadow">Notes</span>
-                            </button>
-                            <button onClick={() => openApp('githubViewer')} className="flex flex-col items-center gap-2">
-                                <div className="h-14 w-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10 shadow-lg active:scale-95 transition-transform">
-                                    <FaGithub className="h-7 w-7 text-white" />
-                                </div>
-                                <span className="text-[10px] font-medium text-shadow">GitHub</span>
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            {/* Bottom Navigation Dock */}
-            <div className="flex items-center justify-around h-12 bg-black/40 backdrop-blur-xl shrink-0 px-8 z-50">
-                <button onClick={() => {
-                    if (activeAppId) closeApp(activeAppId);
-                    if (window.history.state?.appOpen) window.history.back();
-                }} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
-                    <Square className="h-5 w-5" />
-                </button>
-                <button onClick={handleUIBack} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
-                    <Circle className="h-6 w-6" />
-                </button>
-                <button onClick={handleUIBack} className="p-2 opacity-70 hover:opacity-100 active:scale-90 transition-all">
-                    <ChevronLeft className="h-6 w-6" />
-                </button>
-            </div>
+        if (isAppOpen && !window.history.state?.portfolioApp) window.history.pushState({ ...window.history.state, portfolioApp: true }, '');
+        const onBack = () => { useOSStore.getState().showDesktop(); setShowRecents(false); };
+        window.addEventListener('popstate', onBack);
+        return () => window.removeEventListener('popstate', onBack);
+    }, [isAppOpen]);
+    return <div className="safe-shell fixed inset-x-0 flex flex-col overflow-hidden os-surface os-text" style={{ top: visual?.top ?? 0, height: visual?.height ?? '100dvh' }}>
+        <header className="flex min-h-9 shrink-0 items-center justify-between gap-2 os-toolbar px-4 text-xs"><span>Victor’s workspace</span><span aria-label={isOnline ? 'Online' : 'Offline'} className="flex items-center gap-2">{isOnline ? <Wifi aria-hidden="true" className="h-4 w-4" /> : <WifiOff aria-hidden="true" className="h-4 w-4" />} {batteryLevel === null ? 'Battery unavailable' : batteryLevel + '%'}</span></header>
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+            {isAppOpen && focusedAppId ? <section className="absolute inset-0 flex flex-col os-surface" data-os-window data-app-region={focusedAppId} data-active-window="true" role="region" aria-label={activeApp?.title} tabIndex={-1}>
+                <header className="flex min-h-12 shrink-0 items-center gap-2 border-b os-border os-toolbar px-2"><button aria-label="Back in app" onClick={handleBack} className="h-11 w-11 shrink-0 rounded-full"><ChevronLeft className="mx-auto h-5 w-5" /></button><h2 data-focus-entry tabIndex={-1} className="truncate text-sm font-medium">{activeApp?.title}</h2></header>
+                <div className="min-h-0 flex-1 overflow-hidden"><AppRenderer id={focusedAppId} /></div>
+            </section> : <section className="h-full overflow-y-auto p-4" aria-label="Portfolio launcher">
+                <header className="mb-5 space-y-2"><h1 data-focus-entry tabIndex={-1} className="text-2xl font-semibold">{portfolioProfile.name}</h1><p className="text-sm leading-6 os-accent">{portfolioProfile.role}</p><p className="text-sm os-muted">Explore my work, engineering skills, and project notes.</p></header>
+                <MobileSearch />
+                <nav aria-label="Portfolio apps" className="mt-6 grid grid-cols-3 gap-3">{appRegistry.map(app => <button key={app.id} onClick={() => openApp(app.id)} className="flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-xl border os-border os-panel p-3"><AppIcon id={app.id} className={'h-7 w-7 ' + app.color} /><span className="text-center text-xs">{app.mobileName}</span></button>)}</nav>
+                <a href="/portfolio" className="mt-6 inline-block py-3 text-sm os-accent underline">Read the portfolio overview</a>
+            </section>}
         </div>
-    );
+        <nav aria-label="Phone navigation" className="flex min-h-12 shrink-0 items-center justify-around border-t os-border os-toolbar px-2"><button aria-label="Recent apps" aria-haspopup="dialog" onClick={() => setShowRecents(true)} className="h-11 w-11"><Square className="mx-auto h-5 w-5" /></button><button data-phone-home aria-label="Home" onClick={() => { showDesktop(); setShowRecents(false); }} className="h-11 w-11"><Circle className="mx-auto h-6 w-6" /></button><button aria-label="Back" onClick={handleBack} className="h-11 w-11"><ChevronLeft className="mx-auto h-6 w-6" /></button><button data-menu-trigger="action" aria-label="Quick settings" aria-expanded={isActionCenterOpen} onClick={() => setActionCenterOpen(!isActionCenterOpen)} className="h-11 w-11"><SlidersHorizontal className="mx-auto h-5 w-5" /></button></nav>
+        <ActionCenter />
+        {showRecents && <Modal title="Recent apps" onClose={() => setShowRecents(false)} className="max-w-lg"><section className="p-5"><header className="mb-4 flex items-center justify-between"><h2 data-dialog-entry tabIndex={-1} className="text-lg font-semibold">Recent apps</h2><button onClick={() => setShowRecents(false)} className="min-h-11 px-3">Done</button></header>{activeAppOrder.length ? [...activeAppOrder].reverse().map(id => <div key={id} className="mb-3 flex min-w-0 items-center gap-2 rounded-xl bg-[var(--os-hover)]"><button onClick={() => { focusApp(id); setShowRecents(false); requestAnimationFrame(()=>focusAppEntry(id)); }} className="flex min-w-0 flex-1 items-center gap-3 p-4"><AppIcon id={id} className="h-6 w-6 shrink-0" /><span className="truncate text-left text-sm">{windows[id].title}</span></button><button aria-label={'Close ' + windows[id].title} onClick={() => closeApp(id)} className="h-11 w-11 shrink-0"><X className="mx-auto h-5 w-5" /></button></div>) : <p className="text-sm os-muted">No open apps.</p>}</section></Modal>}
+    </div>;
 }

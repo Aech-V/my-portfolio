@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import LoginScreen from '@/components/admin/LoginScreen';
 import Dashboard from '@/components/admin/Dashboard';
+import { requestData } from '@/lib/api-client';
 
 export default function AdminController() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -10,20 +11,16 @@ export default function AdminController() {
 
     const handleLogin = async (key: string): Promise<boolean> => {
         try {
-            const res = await fetch('/api/auth', {
+            await requestData('/api/auth', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key }),
             });
 
-            if (res.ok) {
-                setSecretKey(key);
-                setIsAuthenticated(true);
-                return true;
-            }
-
-            return false;
-        } catch (error) {
+            setSecretKey(key);
+            setIsAuthenticated(true);
+            return true;
+        } catch {
             console.error("Auth error");
             return false;
         }
