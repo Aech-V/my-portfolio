@@ -130,10 +130,7 @@ export const useOSStore = create<OSState>()(persist((set, get) => ({
             if (focus) get().focusApp(focus);
         }
     },
-    unlock: () => {
-        set({ isLocked: false });
-        if (get().activeAppOrder.length === 0) get().openApp('portfolio');
-    },
+    unlock: () => set({ isLocked: false }),
     lock: () => set({ isLocked: true, showCredentials: false, ...closedMenus }),
     setCredentialsVisibility: showCredentials => set({ showCredentials }),
     setHardwareStatus: status => { if (Object.entries(status).some(([key, value]) => !Object.is(get()[key as keyof OSState], value))) set(status); },

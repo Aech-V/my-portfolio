@@ -2,7 +2,8 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useRef, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { profileName, profileInitials } from '@/lib/portfolio-profile';
+import { profileName } from '@/lib/portfolio-profile';
+import ProfilePhoto from '@/components/portfolio/ProfilePhoto';
 import { useOSStore } from '@/store/useOSStore';
 import { useContentStore } from '@/store/useContentStore';
 import { useAppSessionsStore } from '@/store/useAppSessionsStore';
@@ -66,6 +67,6 @@ export default function StartMenu() {
                 <section className="mt-5 border-t os-border pt-4"><h2 className="mb-3 text-xs font-semibold">Featured work</h2>{projects.filter(project => project.featured).slice(0, 3).map(project => <button key={project._id} onClick={() => activate({ kind: 'project', id: project._id, title: project.name, detail: '', project })} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-xs hover:bg-[var(--os-hover)]"><Box className="h-4 w-4 text-indigo-400" />{project.name}</button>)}</section>
             </>}
         </div>
-        <footer className="shrink-0 border-t os-border pt-4"><div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-500/30 text-[10px]">{profileInitials}</span>{profileName}</span><div className="flex gap-1"><button aria-label="Reset window layout" title="Restore default window sizes and positions" onClick={resetLayout} className="rounded p-2 hover:bg-[var(--os-hover)]"><RotateCcw className="h-4 w-4" /></button><button aria-label="Lock portfolio" onClick={lock} className="rounded p-2 hover:bg-[var(--os-hover)]"><LogOut className="h-4 w-4" /></button></div></div><p className="mt-3 text-[10px] os-muted">Ctrl+K · Search &nbsp; Ctrl+Alt+D · Show desktop</p></footer>
+        <footer className="shrink-0 border-t os-border pt-4"><div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs"><ProfilePhoto size={28} className="h-7 w-7 rounded-full" />{profileName}</span><div className="flex gap-1"><button aria-label="Reset window layout" title="Restore default window sizes and positions" onClick={resetLayout} className="rounded p-2 hover:bg-[var(--os-hover)]"><RotateCcw className="h-4 w-4" /></button><button aria-label="Lock portfolio" onClick={lock} className="rounded p-2 hover:bg-[var(--os-hover)]"><LogOut className="h-4 w-4" /></button></div></div><p className="mt-3 text-[10px] os-muted">Ctrl+K · Search &nbsp; Ctrl+Alt+D · Show desktop</p></footer>
     </motion.div>}</AnimatePresence>;
 }

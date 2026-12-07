@@ -21,6 +21,8 @@ fs.mkdirSync(output, { recursive: true });
         await page.goto('http://127.0.0.1:3000/', { waitUntil: 'networkidle' });
         const lockedScripts = scripts.length;
         await page.getByRole('button', { name: 'Explore portfolio', exact: true }).click();
+        assert.equal(await page.getByRole('region', { name: 'About Victor and featured work', exact: true }).count(), 0);
+        await page.getByRole('button', { name: 'Portfolio', exact: true }).first().click();
         await page.getByRole('region', { name: 'About Victor and featured work', exact: true }).waitFor();
         await page.waitForLoadState('networkidle');
         assert.ok(scripts.length > lockedScripts, 'Portfolio chunk loads after unlock');

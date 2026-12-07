@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useOSStore } from '@/store/useOSStore';
 import { Power, Wifi, Accessibility, ChevronUp } from 'lucide-react';
-import { portfolioProfile, profileName, profileInitials } from '@/lib/portfolio-profile';
+import { portfolioProfile, profileName } from '@/lib/portfolio-profile';
+import ProfilePhoto from '@/components/portfolio/ProfilePhoto';
 import { useMotionPreference } from '@/hooks/useMotionPreference';
 import Wallpaper from './Wallpaper';
 import { usePageVisibility } from '@/hooks/useAppActivity';
@@ -131,7 +132,7 @@ export default function LockScreen() {
                                     {showCredentials && (
                                         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: reduceMotion ? 0 : 0.3 }} className="flex flex-col items-center">
                                             <div className="h-40 w-40 overflow-hidden rounded-full border-2 border-white/10 shadow-2xl">
-                                                <div className="h-full w-full bg-linear-to-tr from-blue-600 to-cyan-400 flex items-center justify-center text-4xl font-bold">{profileInitials}</div>
+                                                <ProfilePhoto size={160} className="h-full w-full" />
                                             </div>
                                             <h2 className="mt-6 text-3xl font-semibold tracking-wide">{profileName}</h2>
                                             <p className="mt-2 text-sm text-white/80">{portfolioProfile.role}</p>

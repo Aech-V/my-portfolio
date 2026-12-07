@@ -33,7 +33,7 @@ Open http://localhost:3000. The routes include `/` (portfolio OS), `/portfolio` 
 | `src/lib/web-address.ts` | HTTP/HTTPS validation, exact-origin classification, GitHub repository parsing |
 | `src/app/api/*` | Public published reads and guarded editorial writes |
 
-Only implemented apps appear in launchers: Portfolio, File Explorer, Notepad, Browser, and GitHub Viewer. Portfolio opens on first entry when there are no existing app sessions. Start and Quick Settings are shell overlays. Terminal and Settings remain future work.
+Only implemented apps appear in launchers: Portfolio, File Explorer, Notepad, Browser, and GitHub Viewer. A fresh unlock shows the desktop or mobile Home without opening an app; existing app sessions retain their focus. Open Portfolio from its launcher to read the bio. Start and Quick Settings are shell overlays. Terminal and Settings remain future work.
 
 ## Profile and case studies
 
@@ -95,7 +95,7 @@ The phone shell follows the visual viewport and reserves safe-area insets. Short
 
 ## Performance and polish
 
-Apps load on demand rather than entering through the shared icon renderer. Responsive WebP wallpapers replace large JPEG downloads; the legacy wallpaper paths in saved preferences still select the right theme. Decorative images use fixed dimensions. Wallpaper responses can be cached for one day, while résumé downloads revalidate to pick up revisions.
+Apps load on demand rather than entering through the shared icon renderer. Responsive WebP variants replace the large light-wallpaper JPEG; the small dark JPEG keeps its EXIF orientation so the background stays upright. Legacy wallpaper paths in saved preferences still select the right theme. Decorative images use fixed dimensions. Wallpaper responses can be cached for one day, while résumé downloads revalidate to pick up revisions.
 
 Components subscribe to the state they use, and each window observes its own geometry. Unchanged successful shell snapshots skip storage writes, including unrelated menu/network changes. Real draft edits still persist immediately; redundant app-session selections and unchanged settings do not write again.
 

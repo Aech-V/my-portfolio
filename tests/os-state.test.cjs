@@ -15,10 +15,18 @@ function harness() {
     return { store, options, notes, navigations, external };
 }
 
-test('first unlock opens the Portfolio app; existing sessions retain their focused app', () => {
+test('fresh unlock leaves apps closed on desktop and mobile; existing sessions retain focus', () => {
     const fresh = harness();
     fresh.store.getState().unlock();
-    assert.equal(fresh.store.getState().focusedAppId, 'portfolio');
+    assert.equal(fresh.store.getState().isLocked, false);
+    assert.equal(fresh.store.getState().focusedAppId, null);
+    assert.equal(fresh.store.getState().activeAppOrder.length, 0);
+    assert.equal(fresh.store.getState().windows.portfolio.isOpen, false);
+    const mobile = harness();
+    mobile.store.getState().setMobileMode(true);
+    mobile.store.getState().unlock();
+    assert.equal(mobile.store.getState().focusedAppId, null);
+    assert.equal(mobile.store.getState().activeAppOrder.length, 0);
     const returning = harness();
     returning.store.getState().openApp('notepad');
     returning.store.getState().unlock();
